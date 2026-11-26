@@ -22,7 +22,8 @@
     --fondo: #f5f6f8; --panel: #fff; --borde: #e2e5ea; --texto: #1f2933; --suave: #6b7280;
     --acento: #2f6fdb; --acento-osc: #1e4fb0; --acento-claro: #e8effc; --violeta: #5b8def;
     --acento-borde: #b9cdf3; --cabecera: #f7f8fa; --destacada: #fafbfc; --info-fondo: #f3f6fb; --info-borde: #d5def0;
-    --rojo: #b91c1c; --verde: #15803d; --aviso: #fef3c7;
+    --rojo: #b91c1c; --verde: #15803d; --aviso: #fef3c7; --aviso-borde: #fcd34d; --aviso-texto: inherit;
+    --campo: #fff; --ok-fondo: #f0fdf4; --ok-borde: #86efac; --mal-texto: #92400e; --error-fondo: #fef2f2; --error-borde: #fca5a5;
   }
   /* Tema gatitos: rosa y gatos. */
   html[data-tema="gatitos"] {
@@ -30,6 +31,29 @@
     --acento: #db2777; --acento-osc: #be185d; --acento-claro: #fce7f3; --violeta: #a855f7;
     --acento-borde: #f9a8d4; --cabecera: #fff7fb; --destacada: #fffafd; --info-fondo: #faf5ff; --info-borde: #e9d5ff;
   }
+  /* Tema oscuro. */
+  html[data-tema="oscuro"] {
+    color-scheme: dark;
+    --fondo: #0f1115; --panel: #171a21; --borde: #2a2f3a; --texto: #e6e8ec; --suave: #9aa3b2;
+    --acento: #5b9cff; --acento-osc: #8ab6ff; --acento-claro: #1d2a44; --violeta: #7c8cff;
+    --acento-borde: #34507f; --cabecera: #1c2029; --destacada: #1a1e26; --info-fondo: #1a2030; --info-borde: #2d3a55;
+    --rojo: #f87171; --verde: #4ade80; --aviso: #2f2710; --aviso-borde: #6b5414; --aviso-texto: #fde68a;
+    --campo: #11141a; --ok-fondo: #0f2a1a; --ok-borde: #1f6b3a; --mal-texto: #fde68a; --error-fondo: #2a1215; --error-borde: #7f1d1d;
+  }
+  html[data-tema="oscuro"] .btn.primario { color: #0b1020; }
+  /* Tema aurora: degradado suave de fondo, paneles como de cristal y botones con degradado. */
+  html[data-tema="aurora"] {
+    --fondo: #eef2ff; --panel: rgba(255, 255, 255, .78); --borde: rgba(124, 58, 237, .16); --texto: #1e1b3a; --suave: #625e86;
+    --acento: #7c3aed; --acento-osc: #5b21b6; --acento-claro: rgba(124, 58, 237, .1); --violeta: #06b6d4;
+    --acento-borde: #c4b5fd; --cabecera: rgba(245, 243, 255, .96); --destacada: rgba(248, 250, 255, .9); --info-fondo: rgba(236, 254, 255, .85); --info-borde: #a5f3fc;
+    --campo: rgba(255, 255, 255, .9);
+  }
+  html[data-tema="aurora"] body { background: linear-gradient(135deg, #d9f7f3 0%, #ede9fe 45%, #fde7f3 100%) fixed; }
+  html[data-tema="aurora"] header { background: rgba(255, 255, 255, .7); backdrop-filter: blur(12px); }
+  html[data-tema="aurora"] .panel, html[data-tema="aurora"] .tarjeta, html[data-tema="aurora"] .instrucciones { backdrop-filter: blur(8px); border-radius: 14px; box-shadow: 0 8px 30px rgba(76, 29, 149, .08); }
+  html[data-tema="aurora"] .btn { border-radius: 999px; }
+  html[data-tema="aurora"] .btn.primario { background: linear-gradient(90deg, #7c3aed, #06b6d4); border-color: transparent; }
+  html[data-tema="aurora"] .tarjeta b { background: linear-gradient(90deg, #5b21b6, #0891b2); -webkit-background-clip: text; background-clip: text; color: transparent; }
   html:not([data-tema="gatitos"]) .solo-gatitos { display: none !important; }
   html[data-tema="gatitos"] .solo-sobrio { display: none !important; }
   * { box-sizing: border-box; }
@@ -61,12 +85,12 @@
   .btn.primario { background: var(--acento); border-color: var(--acento); color: #fff; }
   .btn.peligro { color: var(--rojo); }
   .btn.grande { padding: 8px 16px; font-weight: 600; }
-  select, input[type=text], input[type=search] { border: 1px solid var(--borde); border-radius: 6px; padding: 5px 8px; background: #fff; }
+  select, input[type=text], input[type=search] { border: 1px solid var(--borde); border-radius: 6px; padding: 5px 8px; background: var(--campo); color: var(--texto); }
   .estado { border-radius: 999px; padding: 4px 12px; font-size: 13px; border: 1px solid; cursor: pointer; background: none; }
-  .estado.ok { color: var(--verde); border-color: #86efac; background: #f0fdf4; }
-  .estado.mal { color: #92400e; border-color: #fcd34d; background: var(--aviso); }
-  .estado.error { color: var(--rojo); border-color: #fca5a5; background: #fef2f2; }
-  .aviso { background: var(--aviso); border: 1px solid #fcd34d; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; }
+  .estado.ok { color: var(--verde); border-color: var(--ok-borde); background: var(--ok-fondo); }
+  .estado.mal { color: var(--mal-texto); border-color: var(--aviso-borde); background: var(--aviso); }
+  .estado.error { color: var(--rojo); border-color: var(--error-borde); background: var(--error-fondo); }
+  .aviso { color: var(--aviso-texto); background: var(--aviso); border: 1px solid var(--aviso-borde); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; }
   .aviso.fuerte { font-size: 15px; padding: 14px 16px; }
   .aviso p { margin: 4px 0; }
   .info { background: var(--info-fondo); border: 1px solid var(--info-borde); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; white-space: pre-line; }
@@ -116,6 +140,11 @@
   .instrucciones .ojo { background: var(--aviso); border-radius: 6px; padding: 8px 12px; }
   kbd { border: 1px solid var(--borde); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--cabecera); font: inherit; font-size: 13px; white-space: nowrap; }
   #tema { font-size: 13px; }
+  input[type=date] { border: 1px solid var(--borde); border-radius: 6px; padding: 4px 8px; background: var(--campo); color: var(--texto); }
+  #formMano { margin-bottom: 10px; }
+  #formMano input[type=text] { min-width: 0; }
+  .acciones { white-space: nowrap; }
+  .acciones .btn { padding: 3px 7px; }
   .bienvenida h2 { font-size: 20px; margin: 4px 0 8px; color: var(--acento-osc); }
   .bienvenida .privado { color: var(--verde); }
   .pasos { counter-reset: paso; list-style: none; padding: 0; margin: 8px 0; }
@@ -189,6 +218,8 @@
     <button class="btn oculto" id="btnInstalar" title="Tenerla como una aplicación más, con su icono, y que no vuelva a pedir permiso para el fichero">Instalar la aplicación</button>
     <select id="tema" title="Cómo se ve la página">
       <option value="sobrio">Tema sobrio</option>
+      <option value="oscuro">Tema oscuro</option>
+      <option value="aurora">Tema aurora</option>
       <option value="gatitos">Tema gatitos 🐱</option>
     </select>
   </div>
@@ -227,11 +258,24 @@
         <option value="nuevos">Añadidos en la última subida</option>
         <option value="auto">Puestos por regla</option>
         <option value="manual">Cambiados a mano</option>
+        <option value="mano">Añadidos a mano</option>
       </select>
       <button class="btn" id="btnLimpiar">Quitar filtros</button>
+      <button class="btn primario" id="btnAMano" title="Un gasto o ingreso que no sale en el banco: efectivo, mercadillo…">+ Añadir a mano</button>
       <span class="espacio"></span>
       <span id="totalFiltro" class="tipo"></span>
     </div>
+    <form class="fila lote oculto" id="formMano" autocomplete="off">
+      <b id="formManoTitulo">Nuevo movimiento</b>
+      <input type="date" id="mFecha" required title="Fecha">
+      <input type="text" id="mConcepto" placeholder="Concepto (por ejemplo, Mercadillo)" maxlength="200" required style="width:230px">
+      <select id="mTipo" title="¿Sale o entra dinero?"><option value="-">Gasto</option><option value="+">Ingreso</option></select>
+      <input type="text" id="mImporte" inputmode="decimal" placeholder="Importe (12,50)" required style="width:110px">
+      <select id="mCategoria" title="Categoría"></select>
+      <select id="mAmbito" title="Ámbito"></select>
+      <button class="btn primario" type="submit">Guardar</button>
+      <button class="btn" type="button" id="mCancelar">Cancelar</button>
+    </form>
     <div class="fila lote oculto" id="lote">
       <b id="loteN"></b>
       <span>Poner a los marcados:</span>
@@ -239,6 +283,8 @@
       <select id="loteAmbito"></select>
       <button class="btn primario" id="loteAplicar">Aplicar</button>
       <button class="btn" id="loteQuitar">Desmarcar</button>
+      <span class="espacio"></span>
+      <button class="btn peligro" id="loteBorrar">🗑 Borrar los marcados</button>
     </div>
     <div class="panel">
       <table>
@@ -326,6 +372,9 @@
         <button class="btn" id="btnCargar">Cargar una copia</button>
         <input type="file" id="ficheroCopia" accept=".json,application/json" class="oculto">
       </p>
+      <h2>Movimientos borrados</h2>
+      <p id="datosBorrados"></p>
+      <p class="fila"><button class="btn" id="btnRecuperarBorrados">Dejar que vuelvan a entrar</button></p>
       <h2>Plantilla CSV</h2>
       <p>Si tu banco no es compatible, pasa sus movimientos a esta plantilla (Fecha, Concepto, Importe y, si quieres, Saldo) y súbela con <b>+ Añadir CSV del banco</b>. En Ayuda está explicado paso a paso.</p>
       <p class="fila"><a class="btn" href="plantilla-gastos.csv" download>Descargar la plantilla CSV</a></p>
@@ -361,6 +410,7 @@
         <li><b>Los movimientos se leen de los CSV</b> que te descargas del banco. Puedes subir los mismos días varias veces: los que ya estaban no se duplican.</li>
         <li><b>Las reglas automáticas</b> ponen la categoría a los movimientos nuevos («si el concepto contiene MERCADONA → Alimentación»). Lo que cambias tú a mano no lo vuelven a tocar.</li>
         <li><b>Perfiles</b>: si llevas varias cuentas (la tuya y la de la empresa, por ejemplo), cada una va en su perfil, y todas en el mismo fichero.</li>
+        <li><b>Temas</b>: arriba a la derecha eliges cómo se ve: sobrio, oscuro, aurora o gatitos. Se guarda en tu fichero.</li>
         <li><b>Actualizaciones</b>: cuando hay una versión nueva de la página te llega sola al abrirla. Tus datos no se tocan.</li>
         <li><b>Funciona en ordenador con Google Chrome o Microsoft Edge.</b> En Safari, Firefox o el móvil no se puede guardar en un fichero.</li>
       </ul>
@@ -408,6 +458,15 @@
         <li>El botón <b>⇊</b> de una fila pone esa misma categoría y ámbito a <b>todos</b> los movimientos del mismo comercio. Muy útil con el supermercado de siempre.</li>
         <li>Para cambiar muchos a la vez: marca las casillas de la izquierda (o la de arriba del todo, que marca <b>todos los que pasan el filtro</b>, también los que aún no se ven más abajo), elige categoría y ámbito en la barra que aparece y pulsa <b>Aplicar</b>.</li>
         <li>Amazon y PayPal no dicen qué compraste: vienen como <b>Compras online (revisar)</b> para que decidas tú cada uno.</li>
+      </ul>
+
+      <h2>4 bis. Añadir, corregir y borrar movimientos</h2>
+      <ul>
+        <li><b>+ Añadir a mano</b> (en Movimientos): para lo que no pasa por el banco, como pagos en efectivo o el mercadillo. Pones fecha, concepto, si es gasto o ingreso, el importe (sin signo), categoría y ámbito, y <b>Guardar</b>.</li>
+        <li>Salen con <b>A mano</b> debajo del concepto y con el filtro <b>Añadidos a mano</b> los ves todos. Con el botón <b>✎</b> de su fila los corriges.</li>
+        <li><b>Ojo:</b> apunta a mano solo lo que <b>no</b> sale en el banco. Si apuntas un pago con tarjeta y luego subes el CSV, saldrá dos veces.</li>
+        <li><b>Borrar</b>: el botón <b>🗑</b> de cada fila, o marca varios y pulsa <b>Borrar los marcados</b> en la barra que aparece. Te pide confirmación.</li>
+        <li>Si borras uno <b>del banco</b>, no vuelve a entrar aunque subas otra vez ese CSV. Si te equivocaste, en <b>Fichero de datos</b> → <b>Movimientos borrados</b> puedes dejar que vuelvan a entrar y subir el CSV de nuevo.</li>
       </ul>
 
       <h2>5. Tus propias categorías y ámbitos</h2>

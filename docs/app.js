@@ -16,7 +16,9 @@ const AMBITOS_INICIALES = [
 const CLASES = { gasto: 'Gasto', ingreso: 'Ingreso', fuera: 'No cuenta' };
 const POR_PAGINA = 200;
 const PUEDE_FICHERO = 'showSaveFilePicker' in window;
-const temaActual = () => (document.documentElement.dataset.tema === 'gatitos' ? 'gatitos' : 'sobrio');
+// El sobrio es el de serie: es el único que no pone data-tema.
+const TEMAS = ['sobrio', 'oscuro', 'aurora', 'gatitos'];
+const temaActual = () => (TEMAS.includes(document.documentElement.dataset.tema) ? document.documentElement.dataset.tema : 'sobrio');
 // Las patitas solo en el tema gatitos.
 const pata = () => (temaActual() === 'gatitos' ? ' 🐾' : '');
 
@@ -143,7 +145,7 @@ const finCuenta = (iban) => (iban ? '…' + iban.slice(-4) : '');
 
 // Mete los movimientos que no estén ya. Devuelve los nuevos.
 function anadirMovs(s, movs) {
-  const ids = new Set(s.movimientos.map((m) => m.id));
+  const ids = new Set([...s.movimientos.map((m) => m.id), ...(s.borrados || [])]);
   const nuevos = [];
   for (const m of movs) {
     if (ids.has(m.id)) continue;
@@ -167,7 +169,7 @@ function perfilVacio(nombre, desde) {
   const base = desde || SEMILLA;
   const p = {
     id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nombre, cuenta: '',
-    version: 2, contador: 0, movimientos: [],
+    version: 2, contador: 0, movimientos: [], borrados: [],
     ambitos: structuredClone(base.ambitos || AMBITOS_INICIALES),
     categorias: structuredClone(base.categorias), reglas: structuredClone(base.reglas), asig: {}, ultimaSubida: [],
   };
@@ -233,7 +235,10 @@ function limpiarPerfil(p) {
   p.version = +p.version || 3; p.contador = Number.isFinite(+p.contador) ? +p.contador : 0;
   p.movimientos = p.movimientos.filter((m) => m && ID.test(m.id) && /^\d{4}-\d\d-\d\d$/.test(m.f) && Number.isFinite(+m.i))
     .map((m) => ({ id: m.id, f: m.f, t: texto(m.t), d: texto(m.d, 500), i: +m.i,
-      s: m.s == null || !Number.isFinite(+m.s) ? null : +m.s, k: texto(m.k, 500), n: Number.isFinite(+m.n) ? +m.n : 0 }));
+      s: m.s == null || !Number.isFinite(+m.s) ? null : +m.s, k: texto(m.k, 500), n: Number.isFinite(+m.n) ? +m.n : 0,
+      ...(m.mano ? { mano: 1 } : {}) }));
+  // Ids de movimientos del banco que se borraron: no vuelven a entrar al subir otra vez el CSV.
+  p.borrados = (Array.isArray(p.borrados) ? p.borrados : []).filter((id) => ID.test(id));
   p.ambitos = (Array.isArray(p.ambitos) ? p.ambitos : []).filter((a) => a && ID.test(a.id))
     .map((a) => ({ id: a.id, nombre: texto(a.nombre, 80), color: color(a.color) }));
   const ambs = new Set(p.ambitos.map((a) => a.id));
@@ -270,7 +275,7 @@ function normalizarLibro(s) {
   });
   if (!s.perfiles.some((p) => p.id === s.activo)) s.activo = s.perfiles[0].id;
   s.version = 4; s.actualizado = Number.isFinite(+s.actualizado) ? +s.actualizado : 0;
-  s.tema = s.tema === 'gatitos' ? 'gatitos' : s.tema ? 'sobrio' : undefined;
+  s.tema = TEMAS.includes(s.tema) ? s.tema : s.tema ? 'sobrio' : undefined;
   return s;
 }
 
@@ -602,6 +607,7 @@ function filtrar() {
     if (signo === '-' && m.i >= 0) return false;
     if (signo === '+' && m.i < 0) return false;
     if (origen === 'manual' && !a.m) return false;
+    if (origen === 'mano' && !m.mano) return false;
     if (origen === 'auto' && (a.m || !a.c)) return false;
     if (origen === 'nuevos' && !NUEVOS.has(m.id)) return false;
     if (origen === 'pendientes' && !pendienteDe(m, cats)) return false;
@@ -622,7 +628,7 @@ function filaMov(m, cats) {
     <td class="num ${m.i < 0 ? 'neg' : 'pos'}">${eur(m.i)}</td>
     <td><span class="punto" style="background:${c ? esc(c.color) : 'transparent'}"></span><select class="selCat">${opcionesCategoria(a.c)}</select>${a.m ? ' <span class="manual" title="Cambiado a mano">✎</span>' : ''}</td>
     <td><select class="selAmb">${opcionesAmbito(a.a)}</select></td>
-    <td><button class="btn igualar" title="Poner esta categoría y ámbito a todos los de «${esc(m.k)}»">⇊</button></td>
+    <td class="acciones"><button class="btn igualar" title="Poner esta categoría y ámbito a todos los de «${esc(m.k)}»">⇊</button>${m.mano ? '<button class="btn editar" title="Corregir este movimiento">✎</button>' : ''}<button class="btn peligro borrar" title="Borrar este movimiento">🗑</button></td>
   </tr>`;
 }
 
@@ -672,6 +678,9 @@ $('tablaMovs').addEventListener('change', (e) => {
 });
 
 $('tablaMovs').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr');
+  if (tr && e.target.classList.contains('borrar')) { pedirBorrar([tr.dataset.id]); return; }
+  if (tr && e.target.classList.contains('editar')) { abrirFormMano(PORID.get(tr.dataset.id)); return; }
   if (!e.target.classList.contains('igualar')) return;
   const m = PORID.get(e.target.closest('tr').dataset.id);
   const a = asig(m);
@@ -702,6 +711,89 @@ $('loteAplicar').addEventListener('click', () => {
   marcados.clear(); guardar(); filtrar();
 });
 $('loteQuitar').addEventListener('click', () => { marcados.clear(); pintarMovs(); });
+$('loteBorrar').addEventListener('click', () => pedirBorrar([...marcados]));
+
+// ================= Borrar movimientos =================
+// Se puede borrar cualquiera. Los del banco se apuntan en `borrados` para que no vuelvan a
+// entrar al subir otra vez el mismo CSV; desde Fichero de datos se puede deshacer eso.
+function pedirBorrar(ids) {
+  const movs = ids.map((id) => PORID.get(id)).filter(Boolean);
+  if (!movs.length) return;
+  const delBanco = movs.filter((m) => !m.mano).length;
+  const msg = (movs.length === 1
+    ? `¿Borrar «${movs[0].d}» (${fecha(movs[0].f)}, ${eur(movs[0].i)})?`
+    : `¿Borrar los ${movs.length} movimientos marcados?`) +
+    (delBanco ? `\n\n${delBanco === movs.length ? (movs.length === 1 ? 'Es del banco: no' : 'Son del banco: no') : `${delBanco === 1 ? '1 es' : delBanco + ' son'} del banco: no`} volverá${delBanco === 1 ? '' : 'n'} a entrar aunque subas otra vez el CSV (se puede deshacer en Fichero de datos).` : '') +
+    '\n\nNo se puede deshacer, salvo con una copia.';
+  if (!confirm(msg)) return;
+  borrarMovs(movs.map((m) => m.id));
+}
+function borrarMovs(ids) {
+  const quitar = new Set(ids);
+  for (const m of estado.movimientos) if (quitar.has(m.id) && !m.mano && !estado.borrados.includes(m.id)) estado.borrados.push(m.id);
+  estado.movimientos = estado.movimientos.filter((m) => !quitar.has(m.id));
+  for (const id of quitar) { delete estado.asig[id]; marcados.delete(id); }
+  estado.ultimaSubida = estado.ultimaSubida.filter((id) => !quitar.has(id));
+  indexar(); guardar(); pintarFiltros(); pintarAviso(); filtrar();
+}
+function pintarBorrados() {
+  const n = estado.borrados.length;
+  $('datosBorrados').textContent = n
+    ? `Has borrado ${n === 1 ? '1 movimiento' : n + ' movimientos'} del banco. No vuelven a entrar aunque subas otra vez su CSV. Si te equivocaste, pulsa el botón y vuelve a subir el CSV: entrarán como nuevos.`
+    : 'No has borrado ningún movimiento del banco.';
+  $('btnRecuperarBorrados').disabled = !n;
+}
+$('btnRecuperarBorrados').addEventListener('click', () => {
+  if (!confirm('Los movimientos del banco que borraste volverán a entrar la próxima vez que subas su CSV. ¿Seguir?')) return;
+  estado.borrados = []; guardar(); pintarBorrados();
+});
+
+// ================= Añadir y corregir a mano =================
+// Para lo que no pasa por el banco (efectivo, mercadillo…). Llevan `mano: 1` y la categoría
+// la pone la persona, así que las reglas no los tocan (asig con m: 1).
+let editando = null;
+function abrirFormMano(m = null) {
+  editando = m;
+  const a = m ? asig(m) : { c: '', a: '' };
+  $('formManoTitulo').textContent = m ? 'Corregir movimiento' : 'Nuevo movimiento';
+  $('mFecha').value = m ? m.f : hoy();
+  $('mConcepto').value = m ? m.d : '';
+  $('mTipo').value = m && m.i > 0 ? '+' : '-';
+  $('mImporte').value = m ? Math.abs(m.i).toFixed(2).replace('.', ',') : '';
+  $('mCategoria').innerHTML = opcionesCategoria(a.c);
+  $('mAmbito').innerHTML = opcionesAmbito(a.a);
+  $('formMano').classList.remove('oculto');
+  $('mConcepto').focus();
+}
+function cerrarFormMano() { editando = null; $('formMano').reset(); $('formMano').classList.add('oculto'); }
+$('btnAMano').addEventListener('click', () => abrirFormMano());
+$('mCancelar').addEventListener('click', cerrarFormMano);
+// Al elegir categoría se propone su ámbito por defecto.
+$('mCategoria').addEventListener('change', () => {
+  const c = catPorId().get($('mCategoria').value);
+  if (c && c.ambito) $('mAmbito').value = c.ambito;
+});
+$('formMano').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = fechaISO($('mFecha').value), d = $('mConcepto').value.replace(/\s+/g, ' ').trim();
+  const n = importe($('mImporte').value);
+  if (!f) { alert('Pon una fecha.'); return; }
+  if (!d) { alert('Pon un concepto.'); return; }
+  if (Number.isNaN(n) || n === 0) { alert('El importe tiene que ser un número, por ejemplo 12,50.'); return; }
+  const i = $('mTipo').value === '+' ? Math.abs(n) : -Math.abs(n);
+  const c = $('mCategoria').value, amb = $('mAmbito').value;
+  if (editando) {
+    Object.assign(editando, { f, d, i, k: comercio(d.toUpperCase()) });
+    estado.movimientos.sort((x, y) => (x.f < y.f ? 1 : x.f > y.f ? -1 : y.n - x.n));
+    asignar(editando.id, c, amb);
+  } else {
+    const id = 'mano-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    anadirMovs(estado, [{ id, f, t: 'A mano', d, i, s: null, k: comercio(d.toUpperCase()), mano: 1 }]);
+    asignar(id, c, amb);
+  }
+  cerrarFormMano();
+  indexar(); guardar(); pintarFiltros(); pintarAviso(); filtrar();
+});
 $('btnMas').addEventListener('click', () => { mostrados += POR_PAGINA; pintarMovs(); });
 for (const id of ['fMes', 'fCategoria', 'fAmbito', 'fSigno', 'fOrigen']) $(id).addEventListener('change', () => { marcados.clear(); filtrar(); });
 let tTexto; $('fTexto').addEventListener('input', () => { clearTimeout(tTexto); tTexto = setTimeout(filtrar, 200); });
@@ -744,9 +836,12 @@ $('ficheroCSV').addEventListener('change', async (e) => {
         // La primera cuenta que se sube a un perfil queda como la suya.
         if (!estado.cuenta) { estado.cuenta = iban; pintarPerfiles(); }
       }
+      const yaBorrados = new Set(estado.borrados);
+      const nBorrados = movs.filter((m) => yaBorrados.has(m.id)).length;
       const n = anadirMovs(estado, movs);
       nuevos.push(...n);
       lineas.push(`• ${f.name}: ${movs.length === 1 ? '1 movimiento' : movs.length + ' movimientos'}, ${n.length === 1 ? '1 nuevo' : n.length + ' nuevos'}` + (n.length < movs.length ? ` (${movs.length - n.length === 1 ? 'el otro ya estaba' : `los otros ${movs.length - n.length} ya estaban`})` : '') + '.');
+      if (nBorrados) lineas.push(`   (${nBorrados === 1 ? '1 no se ha añadido porque lo habías borrado' : nBorrados + ' no se han añadido porque los habías borrado'}.)`);
       if (saltadas) lineas.push(`   ⚠ ${saltadas === 1 ? '1 fila no se ha podido leer' : saltadas + ' filas no se han podido leer'} (sin fecha, concepto o importe válido): revisa el fichero.`);
       if (cortado) lineas.push(`   ⚠ Este fichero viene cortado: el banco solo da 500 movimientos por descarga y llega hasta el ${fecha(cortado)}. Descarga otro CSV desde el ${fecha(cortado)} y súbelo también.`);
     } catch (err) {
@@ -1128,8 +1223,8 @@ $('perfil').addEventListener('change', (e) => {
 // Se guarda en el fichero (va con sus datos a cualquier ordenador) y en el navegador, para
 // que al abrir la página salga ya con su tema antes de leer el fichero.
 function ponerTema(t, { guardarlo = false } = {}) {
-  t = t === 'gatitos' ? 'gatitos' : 'sobrio';
-  if (t === 'gatitos') document.documentElement.dataset.tema = 'gatitos'; else delete document.documentElement.dataset.tema;
+  t = TEMAS.includes(t) ? t : 'sobrio';
+  if (t !== 'sobrio') document.documentElement.dataset.tema = t; else delete document.documentElement.dataset.tema;
   $('tema').value = t;
   try { localStorage.setItem('gastos-tema', t); } catch (e) { /* sin localStorage */ }
   if (guardarlo) { libro.tema = t; guardar(); }
@@ -1176,7 +1271,7 @@ function verVista(v) {
   if (v === 'categorias') pintarCategorias();
   if (v === 'reglas') pintarReglas();
   if (v === 'movimientos') pintarMovs();
-  if (v === 'datos') { pintarEstadoGuardado(); pintarMeses(); }
+  if (v === 'datos') { pintarEstadoGuardado(); pintarMeses(); pintarBorrados(); }
 }
 document.querySelector('nav').addEventListener('click', (e) => { if (e.target.dataset.vista) verVista(e.target.dataset.vista); });
 

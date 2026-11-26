@@ -7,4 +7,7 @@ if (window.ENMARCADA) {
   document.documentElement.style.display = 'none';
   try { window.top.location.href = window.self.location.href; } catch (e) { /* el navegador no deja: se queda oculta */ }
 }
-try { if (localStorage.getItem('gastos-tema') === 'gatitos') document.documentElement.dataset.tema = 'gatitos'; } catch (e) { /* sin localStorage */ }
+try {
+  const tema = localStorage.getItem('gastos-tema');
+  if (['gatitos', 'oscuro', 'aurora'].includes(tema)) document.documentElement.dataset.tema = tema;
+} catch (e) { /* sin localStorage */ }
