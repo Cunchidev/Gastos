@@ -2,7 +2,7 @@
 // Primero se pide a la red (así las versiones nuevas llegan solas) y, si no hay red,
 // se usa lo último guardado. Los datos de cada persona nunca pasan por aquí: están en su fichero.
 const CACHE = 'gastos-v1';
-const FICHEROS = ['./', 'index.html', 'de-serie.js', 'manifest.webmanifest', 'icono.svg', 'icono-192.png', 'icono-512.png', 'plantilla-gastos.csv'];
+const FICHEROS = ['./', 'index.html', 'app.js', 'tema.js', 'de-serie.js', 'manifest.webmanifest', 'icono.svg', 'icono-192.png', 'icono-512.png', 'plantilla-gastos.csv'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHEROS)).then(() => self.skipWaiting()));

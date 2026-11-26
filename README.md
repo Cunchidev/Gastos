@@ -13,7 +13,8 @@ Se usa en `https://cunchidev.github.io/Gastos/`.
 ## Qué hay
 
 - `docs/`: la web tal cual, sin compilar. GitHub Pages la sirve desde ahí (rama `main`, carpeta `/docs`).
-  - `index.html`: toda la aplicación.
+  - `index.html`: el marcado y los estilos.
+  - `app.js`: toda la lógica. `tema.js`: lo que tiene que pasar antes de pintar (tema y no arrancar dentro de otra web).
   - `de-serie.js`: categorías, ámbitos y reglas con los que empieza un fichero nuevo. Nada personal.
   - `manifest.webmanifest`, `sw.js` e iconos: para instalarla y que abra sin conexión.
   - `plantilla-gastos.csv`: el formato simple (Fecha, Concepto, Importe, Saldo opcional) para bancos
@@ -28,6 +29,21 @@ Se usa en `https://cunchidev.github.io/Gastos/`.
   Separado por `;`, `,` o tabulador; fechas `dd/mm/aaaa` o `aaaa-mm-dd`; decimales con coma o punto.
 
 Los movimientos repetidos (subir dos veces el mismo periodo) se reconocen y no se duplican.
+
+## Seguridad
+
+La web no debe poder usarse para atacar a quien la usa:
+
+- **Sin servidor ni terceros**: no hay backend, ni librerías, fuentes o analítica de otros sitios.
+- **CSP estricta** (en `index.html`): solo se ejecutan los `.js` de la propia página, ningún script
+  en línea; `connect-src 'none'` (la página no hace ninguna petición), sin formularios, sin iframes.
+  Por eso no puede volver a haber `<script>` en línea ni `onclick="..."` en el HTML.
+- **No arranca dentro de otra web** (`tema.js`), para que nadie la disfrace en un iframe.
+- **Todo dato de fuera se limpia al cargarlo** (`limpiarPerfil` en `app.js`): un fichero de datos o
+  una copia preparados a propósito pierden lo que no sea del tipo esperado, y todo lo que se pinta
+  pasa por `esc()`.
+- Lo que queda fuera del código es la cuenta de GitHub: con verificación en dos pasos y la rama
+  `main` protegida, nadie más puede publicar una versión.
 
 ## Publicar una versión nueva
 
