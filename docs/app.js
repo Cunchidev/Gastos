@@ -372,12 +372,32 @@ function guardarYa() {
   if (ficheroListo) escribirFichero(json);
   pintarEstadoGuardado();
 }
-function escribirFichero(json) {
+// Con el fichero en OneDrive o Drive se puede trabajar desde el ordenador y desde el móvil.
+// Antes de escribir se mira si el fichero ha cambiado desde la última vez que se leyó o
+// escribió aquí: si es así, no se pisa sin preguntar.
+let ficheroModificado = 0;   // lastModified del fichero tal como lo dejamos/leímos aquí
+let ultimoEscrito = 0;       // libro.actualizado de lo último que escribimos
+let conflicto = false;
+async function cambiadoFuera() {
+  if (!ficheroModificado) return false;
+  const f = await ficheroHandle.getFile();
+  if (f.lastModified === ficheroModificado) return false;
+  // La sincronización puede tocar la fecha sin cambiar nada: se mira el contenido.
+  try {
+    const s = JSON.parse(await f.text());
+    if ((s.actualizado || 0) === ultimoEscrito) { ficheroModificado = f.lastModified; return false; }
+  } catch (e) { /* ilegible: mejor preguntar */ }
+  return true;
+}
+function escribirFichero(json, { forzar = false } = {}) {
   escribiendo = escribiendo.then(async () => {
     try {
+      if (!forzar && (conflicto || await cambiadoFuera())) { conflicto = true; avisarConflicto(); pintarEstadoGuardado(); return; }
       const w = await ficheroHandle.createWritable();
       await w.write(json); await w.close();
-      horaGuardado = new Date(); ultimoError = ''; cambiosSinFichero = false;
+      ficheroModificado = (await ficheroHandle.getFile()).lastModified;
+      ultimoEscrito = JSON.parse(json).actualizado || 0;
+      horaGuardado = new Date(); ultimoError = ''; cambiosSinFichero = false; conflicto = false;
     } catch (e) {
       ficheroListo = false;
       ultimoError = 'No se pudo escribir en el fichero (' + (e.message || e.name) + ').';
@@ -392,8 +412,11 @@ async function conectarFichero(handle, { leer }) {
   let permiso = await handle.queryPermission(opts);
   if (permiso !== 'granted') permiso = await handle.requestPermission(opts);
   if (permiso !== 'granted') throw new Error('No has dado permiso para modificar el fichero.');
+  ficheroModificado = 0; conflicto = false;
   if (leer) {
-    const texto = await (await handle.getFile()).text();
+    const fich = await handle.getFile();
+    const texto = await fich.text();
+    ficheroModificado = fich.lastModified;
     let s = null;
     if (texto.trim()) {
       try { s = JSON.parse(texto); } catch (e) { throw new Error('El fichero «' + handle.name + '» no es un fichero de datos de esta página.'); }
@@ -435,9 +458,56 @@ async function abrirFichero() {
   } catch (e) { if (e.name !== 'AbortError') alert(e.message); }
 }
 
+// Lee otra vez el fichero y se queda con lo que hay en él.
+async function recargarFichero() {
+  const fich = await ficheroHandle.getFile();
+  const s = JSON.parse(await fich.text());
+  if (!valido(s)) throw new Error('El fichero ya no es un fichero de datos de esta página.');
+  libro = normalizarLibro(s); estado = perfilActivo();
+  ficheroModificado = fich.lastModified; ultimoEscrito = libro.actualizado; conflicto = false;
+  try { localStorage.setItem(CACHE, JSON.stringify(libro)); } catch (e) { /* opcional */ }
+  if (libro.tema) ponerTema(libro.tema);
+  indexar(); marcados.clear(); pintarPerfiles(); repintarTodo();
+}
+function avisarConflicto() {
+  const aviso = $('avisoFichero');
+  aviso.innerHTML = `<p><b>Tu fichero de datos ha cambiado desde otro sitio</b> (el móvil u otro ordenador) desde que lo abriste aquí. ` +
+    `Para no borrar esos cambios, lo último que has hecho aquí <b>no se ha guardado</b> en el fichero.</p>` +
+    `<p class="fila"><button class="btn primario grande" id="avRecargar">Cargar lo del fichero</button>` +
+    `<button class="btn" id="avPisar">Guardar lo de aquí encima</button></p>` +
+    `<p class="tipo">«Cargar lo del fichero» trae lo del otro sitio y pierdes lo que hiciste aquí desde entonces. «Guardar lo de aquí encima» hace lo contrario.</p>`;
+  aviso.classList.remove('oculto');
+  $('avRecargar').onclick = async () => {
+    try { await recargarFichero(); aviso.classList.add('oculto'); } catch (e) { alert(e.message); }
+  };
+  $('avPisar').onclick = async () => {
+    if (!confirm('Se perderá lo que se cambió en el otro sitio. ¿Guardar lo de aquí encima?')) return;
+    conflicto = false; aviso.classList.add('oculto');
+    await escribirFichero(JSON.stringify(libro), { forzar: true });
+  };
+}
+// Al volver a la página (por ejemplo, después de usarla en el móvil), si el fichero ha
+// cambiado y aquí no hay nada a medio guardar, se carga lo nuevo sin preguntar.
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !ficheroListo || conflicto) return;
+  try {
+    if (!(await cambiadoFuera())) return;
+    if (pendiente) { conflicto = true; avisarConflicto(); pintarEstadoGuardado(); return; }
+    await recargarFichero();
+    const caja = $('resultadoSubida');
+    caja.textContent = 'Se ha cargado lo último de tu fichero de datos: lo habías cambiado desde otro sitio.';
+    caja.classList.remove('oculto');
+  } catch (e) { /* sin acceso al fichero: ya avisará al guardar */ }
+});
+
+let modoConsulta = false;   // iPhone y navegadores sin ficheros: se ve una copia, no se guarda
 function pintarEstadoGuardado() {
   const b = $('estadoGuardado');
-  if (ficheroListo && !ultimoError) {
+  if (conflicto) {
+    b.className = 'estado error'; b.textContent = '⚠ El fichero cambió en otro sitio: pulsa aquí';
+  } else if (modoConsulta) {
+    b.className = 'estado mal'; b.textContent = '👁 Solo consulta: no se guarda';
+  } else if (ficheroListo && !ultimoError) {
     b.className = 'estado ok';
     b.textContent = '✓ Guardado en ' + ficheroHandle.name + (horaGuardado ? ' · ' + horaGuardado.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '') + pata();
   } else if (ultimoError) {
@@ -454,16 +524,20 @@ function pintarEstadoGuardado() {
       : 'Ahora mismo lo que haces <b>solo se guarda en este navegador</b> y se podría perder. Crea tu fichero de datos (la primera vez) o abre el que ya tienes.';
   }
 }
-$('estadoGuardado').addEventListener('click', () => verVista('datos'));
+$('estadoGuardado').addEventListener('click', () => { if (conflicto) { avisarConflicto(); window.scrollTo(0, 0); } else verVista('datos'); });
 
-const PRIVADO = '<p class="privado">🔒 Tus movimientos no salen de tu ordenador: esta página no los manda a ningún sitio. Se guardan en un fichero tuyo que eliges tú.</p>';
+const PRIVADO = '<p class="privado">🔒 Tus movimientos no salen de tu ordenador o tu móvil: esta página no los manda a ningún sitio. Se guardan en un fichero tuyo que eliges tú.</p>';
 async function arrancarFichero() {
   const aviso = $('avisoFichero');
   if (!PUEDE_FICHERO) {
     aviso.innerHTML = '<div class="bienvenida"><h2>Te damos la bienvenida a Gastos</h2>' + PRIVADO +
-      '<p><b>Este navegador no puede guardar tu fichero de datos.</b> Abre esta página en un ordenador con <b>Google Chrome</b> o <b>Microsoft Edge</b>. ' +
-      'Con otros navegadores (Safari, Firefox) o en el móvil lo que hagas solo queda en el navegador y se puede perder.</p></div>';
+      '<p><b>Este navegador no puede guardar tu fichero de datos.</b> Pasa en el iPhone (con cualquier navegador), en Safari y en Firefox. ' +
+      'Para trabajar, usa <b>Chrome o Edge en el ordenador</b> o <b>Chrome en un móvil Android</b>.</p>' +
+      '<p>Aquí sí puedes <b>consultar</b> tus datos: abre tu <b>gastos-datos.json</b> (o una copia) y verás tus movimientos y el resumen. Lo que cambies aquí no se guarda en tu fichero.</p>' +
+      '<p class="fila"><button class="btn primario grande" id="avConsulta">Ver mis datos (solo consulta)</button><button class="btn" id="avInstr">Cómo funciona</button></p></div>';
     aviso.classList.remove('oculto');
+    $('avConsulta').onclick = () => { modoConsulta = true; $('ficheroCopia').click(); };
+    $('avInstr').onclick = () => verVista('instrucciones');
     pintarEstadoGuardado(); return;
   }
   const h = await idbGet('fichero');
@@ -622,12 +696,12 @@ function filaMov(m, cats) {
   const a = asig(m);
   const c = cats.get(a.c);
   return `<tr data-id="${esc(m.id)}" class="${pendienteDe(m, cats) ? 'sin' : ''}">
-    <td><input type="checkbox" class="marca"${marcados.has(m.id) ? ' checked' : ''}></td>
-    <td class="tipo" style="white-space:nowrap">${fecha(m.f)}${NUEVOS.has(m.id) ? '<span class="nuevo">nuevo</span>' : ''}</td>
-    <td class="concepto">${esc(m.d)}<div class="tipo">${esc(m.t)}</div></td>
-    <td class="num ${m.i < 0 ? 'neg' : 'pos'}">${eur(m.i)}</td>
-    <td><span class="punto" style="background:${c ? esc(c.color) : 'transparent'}"></span><select class="selCat">${opcionesCategoria(a.c)}</select>${a.m ? ' <span class="manual" title="Cambiado a mano">✎</span>' : ''}</td>
-    <td><select class="selAmb">${opcionesAmbito(a.a)}</select></td>
+    <td class="c-marca"><input type="checkbox" class="marca"${marcados.has(m.id) ? ' checked' : ''}></td>
+    <td class="tipo c-fecha" style="white-space:nowrap">${fecha(m.f)}${NUEVOS.has(m.id) ? '<span class="nuevo">nuevo</span>' : ''}</td>
+    <td class="concepto c-concepto">${esc(m.d)}<div class="tipo">${esc(m.t)}</div></td>
+    <td class="num c-importe ${m.i < 0 ? 'neg' : 'pos'}">${eur(m.i)}</td>
+    <td class="c-cat"><span class="punto" style="background:${c ? esc(c.color) : 'transparent'}"></span><select class="selCat">${opcionesCategoria(a.c)}</select>${a.m ? ' <span class="manual" title="Cambiado a mano">✎</span>' : ''}</td>
+    <td class="c-amb"><select class="selAmb">${opcionesAmbito(a.a)}</select></td>
     <td class="acciones"><button class="btn igualar" title="Poner esta categoría y ámbito a todos los de «${esc(m.k)}»">⇊</button>${m.mano ? '<button class="btn editar" title="Corregir este movimiento">✎</button>' : ''}<button class="btn peligro borrar" title="Borrar este movimiento">🗑</button></td>
   </tr>`;
 }
@@ -642,7 +716,7 @@ function pintarMovs() {
   $('btnMas').textContent = `Mostrar ${Math.min(resto, POR_PAGINA)} más (quedan ${resto})`;
   const suma = filtrados.reduce((s, m) => s + m.i, 0);
   $('totalFiltro').textContent = `${filtrados.length} movimientos · suma ${eur(suma)}`;
-  $('marcarTodos').checked = filtrados.length > 0 && filtrados.every((m) => marcados.has(m.id));
+  $('marcarTodos').checked = $('marcarTodosMovil').checked = filtrados.length > 0 && filtrados.every((m) => marcados.has(m.id));
   pintarLote();
   pintarProgreso();
 }
@@ -693,6 +767,18 @@ $('tablaMovs').addEventListener('click', (e) => {
   guardar(); pintarMovs();
 });
 
+// En el móvil la cabecera de la tabla no se ve: la casilla de «Marcar todos» va en los filtros.
+$('marcarTodosMovil').addEventListener('change', (e) => { $('marcarTodos').checked = e.target.checked; $('marcarTodos').dispatchEvent(new Event('change')); });
+// Menú «⋯» y filtros plegados del móvil.
+function plegable(boton, panel, clase) {
+  $(boton).addEventListener('click', () => {
+    const abierto = $(panel).classList.toggle(clase);
+    $(boton).setAttribute('aria-expanded', abierto);
+  });
+}
+plegable('btnMenu', 'herramientas', 'abierta');
+plegable('btnFiltros', 'filtrosMas', 'abiertos');
+$('herramientas').addEventListener('click', (e) => { if (e.target.closest('.btn')) $('herramientas').classList.remove('abierta'); });
 $('marcarTodos').addEventListener('change', (e) => {
   // Todos los que pasan el filtro, también los que aún no se ven por la paginación.
   for (const m of filtrados) e.target.checked ? marcados.add(m.id) : marcados.delete(m.id);
@@ -935,7 +1021,11 @@ function pintarResumen() {
 $('rAmbito').addEventListener('change', pintarResumen);
 // Cuántos meses ver se recuerda en este navegador: es cómo le gusta verlo, no un dato.
 const MESES_VISTOS = 'gastos-cuenta-meses';
-try { const v = localStorage.getItem(MESES_VISTOS); if (v && [...$('rMeses').options].some((o) => o.value === v)) $('rMeses').value = v; } catch (e) { /* sin localStorage */ }
+try {
+  const v = localStorage.getItem(MESES_VISTOS);
+  if (v && [...$('rMeses').options].some((o) => o.value === v)) $('rMeses').value = v;
+  else if (matchMedia('(max-width: 720px)').matches) $('rMeses').value = '0';   // en el móvil no caben los meses
+} catch (e) { /* sin localStorage */ }
 $('rMeses').addEventListener('change', () => {
   try { localStorage.setItem(MESES_VISTOS, $('rMeses').value); } catch (e) { /* opcional */ }
   pintarResumen();
@@ -1151,8 +1241,11 @@ $('ficheroCopia').addEventListener('change', async (e) => {
   try {
     const s = JSON.parse(await f.text());
     if (!valido(s)) throw new Error();
-    if (!confirm('Esto sustituye todo lo que hay ahora (todos los perfiles) por lo de la copia «' + f.name + '». ¿Seguir?')) return;
+    // En modo consulta no hay nada que perder: se abre sin preguntar.
+    if (!modoConsulta && !confirm('Esto sustituye todo lo que hay ahora (todos los perfiles) por lo de la copia «' + f.name + '». ¿Seguir?')) return;
     libro = normalizarLibro(s); estado = perfilActivo();
+    if (!PUEDE_FICHERO) { modoConsulta = true; $('avisoFichero').classList.add('oculto'); }
+    if (libro.tema) ponerTema(libro.tema);
     indexar(); guardar(); pintarPerfiles(); repintarTodo(); verVista('movimientos');
   } catch { alert('Ese fichero no es una copia de esta página.'); }
 });

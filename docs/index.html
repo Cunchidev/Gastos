@@ -152,6 +152,75 @@
   .pasos li::before { content: counter(paso); flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--acento); color: #fff; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
   .pasos .btn { margin-left: 4px; }
   footer { text-align: center; color: var(--suave); font-size: 12px; padding: 0 20px 24px; }
+  .solo-movil { display: none !important; }
+  .filtros-mas, .herramientas { display: contents; }
+  /* ---------- Móvil ---------- */
+  @media (max-width: 720px) {
+    body { font-size: 15px; }
+    .solo-movil { display: revert !important; }
+    header { padding: 8px 12px; }
+    header > .fila { gap: 6px; }
+    h1 { font-size: 18px; margin-right: 4px; }
+    #perfil { max-width: 55vw; }
+    .pista { order: 5; width: 100%; margin: 2px 0 0; }
+    .progreso { order: 6; font-size: 12px; }
+    #btnMenu { order: 3; margin-left: auto; font-size: 18px; line-height: 1; padding: 4px 12px; }
+    #estadoGuardado { order: 4; font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .espacio { display: none; }
+    /* Los botones de la cabecera van al menú «⋯». */
+    .herramientas { display: none; order: 7; width: 100%; flex-direction: column; gap: 6px; padding: 8px 0 2px; }
+    .herramientas.abierta { display: flex; }
+    .herramientas .btn, .herramientas select { width: 100%; padding: 9px 12px; text-align: left; }
+    nav { flex-wrap: nowrap; overflow-x: auto; margin-top: 6px; scrollbar-width: none; }
+    nav button { white-space: nowrap; padding: 6px 10px; }
+    main { padding: 10px 10px 90px; }
+    .ayuda { font-size: 13px; }
+    /* Filtros: la búsqueda siempre; el resto, plegado. */
+    .filtros { gap: 6px; }
+    #fTexto { width: auto !important; flex: 1 1 150px; }
+    .filtros-mas { display: none; }
+    .filtros-mas.abiertos { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+    .filtros-mas select, .filtros-mas .btn { width: 100%; }
+    #btnAMano { width: 100%; }
+    #totalFiltro { margin-left: auto; }
+    /* Movimientos: cada uno, una tarjeta. */
+    #vista-movimientos .panel { background: none; border: none; overflow: visible; }
+    #vista-movimientos table, #vista-movimientos tbody { display: block; }
+    #vista-movimientos thead { display: none; }
+    #tablaMovs tr { display: grid; grid-template-columns: 28px 1fr auto; gap: 4px 8px; align-items: center;
+      grid-template-areas: "marca concepto importe" "marca fecha fecha" "cat cat cat" "amb amb acciones";
+      background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+    #tablaMovs td { display: block; border: none; padding: 0; }
+    #tablaMovs tr.sin { box-shadow: inset 4px 0 0 #f59e0b; }
+    #tablaMovs tr.sin td:first-child { box-shadow: none; }
+    #tablaMovs .c-marca { grid-area: marca; align-self: start; }
+    #tablaMovs .c-marca input { width: 20px; height: 20px; }
+    #tablaMovs .c-concepto { grid-area: concepto; max-width: none; font-weight: 600; word-break: break-word; }
+    #tablaMovs .c-importe { grid-area: importe; font-weight: 700; align-self: start; }
+    #tablaMovs .c-fecha { grid-area: fecha; }
+    #tablaMovs .c-cat { grid-area: cat; display: flex; align-items: center; }
+    #tablaMovs .c-amb { grid-area: amb; }
+    #tablaMovs .acciones { grid-area: acciones; }
+    #tablaMovs td select { max-width: none; width: 100%; padding: 7px 8px; }
+    #tablaMovs td.vacio { grid-column: 1 / -1; }
+    #tablaMovs tr:has(td.vacio) { display: block; }
+    /* La barra de los marcados, fija abajo, donde llega el pulgar. */
+    #lote { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 6; margin: 0; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
+    #lote select { flex: 1 1 40%; }
+    /* Formulario a mano, en vertical. */
+    #formMano { flex-direction: column; align-items: stretch; }
+    #formMano input, #formMano select, #formMano .btn { width: 100% !important; padding: 9px 10px; }
+    /* Resumen y el resto. */
+    .tarjetas { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .tarjeta { padding: 8px 10px; }
+    .tarjeta b { font-size: 17px; }
+    .resumen .bar { display: none; }
+    .resumen th, .resumen td { padding: 6px 6px; }
+    .resumen td.cat { white-space: normal; }
+    .instrucciones { padding: 4px 14px 18px; font-size: 14px; }
+    .bienvenida .btn.grande { width: 100%; }
+    #lote b { width: 100%; }
+  }
   /* Impreso, sobrio: sin gatos ni rosa (puede acabar en la gestoría). */
   @media print {
     header nav, .filtros, .lote, .btn, .pista, h1 svg, .estado, #tema, footer { display: none !important; }
@@ -212,6 +281,8 @@
     </div>
     <span class="progreso" id="progreso"></span>
     <span class="espacio"></span>
+    <button class="btn solo-movil" id="btnMenu" aria-expanded="false" title="Más opciones">⋯</button>
+    <div class="herramientas" id="herramientas">
     <button class="btn primario" id="btnSubirCSV" title="Añadir los CSV de movimientos que te descargas del banco">+ Añadir CSV del banco</button>
     <input type="file" id="ficheroCSV" accept=".csv,text/csv" multiple class="oculto">
     <button class="btn" id="btnExportar" title="Fichero CSV con todos los movimientos, su categoría y su ámbito; se abre con Excel con doble clic">Descargar CSV (para Excel)</button>
@@ -222,6 +293,7 @@
       <option value="aurora">Tema aurora</option>
       <option value="gatitos">Tema gatitos 🐱</option>
     </select>
+    </div>
   </div>
   <nav>
     <button data-vista="movimientos" class="activa">Movimientos</button>
@@ -244,6 +316,8 @@
       El botón <b>⇊</b> pone lo mismo a todos los movimientos del mismo comercio.</p>
     <div class="fila filtros">
       <input type="search" id="fTexto" placeholder="Buscar concepto o importe…" style="width:240px">
+      <button class="btn solo-movil" id="btnFiltros" aria-expanded="false">Filtros</button>
+      <span class="filtros-mas" id="filtrosMas">
       <select id="fMes"></select>
       <select id="fCategoria"></select>
       <select id="fAmbito"></select>
@@ -261,8 +335,10 @@
         <option value="mano">Añadidos a mano</option>
       </select>
       <button class="btn" id="btnLimpiar">Quitar filtros</button>
+      </span>
       <button class="btn primario" id="btnAMano" title="Un gasto o ingreso que no sale en el banco: efectivo, mercadillo…">+ Añadir a mano</button>
       <span class="espacio"></span>
+      <label class="solo-movil tipo"><input type="checkbox" id="marcarTodosMovil"> Marcar todos</label>
       <span id="totalFiltro" class="tipo"></span>
     </div>
     <form class="fila lote oculto" id="formMano" autocomplete="off">
@@ -412,7 +488,8 @@
         <li><b>Perfiles</b>: si llevas varias cuentas (la tuya y la de la empresa, por ejemplo), cada una va en su perfil, y todas en el mismo fichero.</li>
         <li><b>Temas</b>: arriba a la derecha eliges cómo se ve: sobrio, oscuro, aurora o gatitos. Se guarda en tu fichero.</li>
         <li><b>Actualizaciones</b>: cuando hay una versión nueva de la página te llega sola al abrirla. Tus datos no se tocan.</li>
-        <li><b>Funciona en ordenador con Google Chrome o Microsoft Edge.</b> En Safari, Firefox o el móvil no se puede guardar en un fichero.</li>
+        <li><b>Dónde funciona:</b> en el ordenador con <b>Google Chrome</b> o <b>Microsoft Edge</b>, y en móviles <b>Android con Chrome</b>. En el <b>iPhone</b> (con cualquier navegador), Safari o Firefox no se puede guardar en un fichero: ahí solo puedes <b>consultar</b> tus datos abriendo tu fichero o una copia.</li>
+        <li><b>Ordenador y móvil a la vez:</b> si tu fichero está en <b>OneDrive</b> o <b>Google Drive</b>, puedes abrir el mismo desde los dos. Al volver a la página se carga lo último. Si el fichero cambió en otro sitio mientras trabajabas aquí, la página no lo pisa: te avisa y eliges qué versión quedarte. Para evitar líos, trabaja en un sitio cada vez.</li>
       </ul>
 
       <h2>1. La primera vez (solo una vez)</h2>
