@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+# Por si alguien deja aquí datos para probar: nunca al repo.
+*.json
+!docs/*.webmanifest
+*.csv
+!docs/plantilla-gastos.csv
